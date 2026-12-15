@@ -89,22 +89,24 @@ export const Table: FC<Props> = ({
 
   useEffect(() => {
     if (forceLocked) {
-      setRowLockMap({});
+      setRowLockMap((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
 
     setRowLockMap((prev) => {
       const next = { ...prev };
+      let hasNewRows = false;
 
       safeItems.forEach((item) => {
         const itemId = item?.id;
         if (itemId === undefined || itemId === null) return;
         if (!(String(itemId) in next)) {
           next[String(itemId)] = false;
+          hasNewRows = true;
         }
       });
 
-      return next;
+      return hasNewRows ? next : prev;
     });
   }, [safeItems, forceLocked]);
 
