@@ -1,5 +1,5 @@
 import React, { FC, useState } from 'react';
-import { Save, UnlockIcon, DownloadsIcon } from 'components/_icons';
+import { Save, UnlockIcon, DownloadsIcon, Reset } from 'components/_icons';
 import styles from './styles.module.scss';
 
 interface Props {
@@ -8,6 +8,9 @@ interface Props {
   downloadListLabel?: string;
   onDownload?: () => void;
   selectedCount?: number;
+  downloadLoading?: boolean;
+  onResetChecklist?: () => void;
+  checklistLoading?: boolean;
 }
 
 export const Controller: FC<Props> = ({
@@ -15,12 +18,29 @@ export const Controller: FC<Props> = ({
   showSaveInDownloadList = true,
   downloadListLabel = 'Save in Downloadlist',
   onDownload,
-  selectedCount = 0
+  selectedCount = 0,
+  downloadLoading = false,
+  onResetChecklist,
+  checklistLoading = false
 }: Props): JSX.Element => {
   let iconColor = '#8F8F8F';
 
   return (
     <div className={styles.table_controllers}>
+      {onResetChecklist && (
+        <div className={styles.checklistActions}>
+          <span>{selectedCount} selected</span>
+          <button
+            type="button"
+            className={styles.checklistReset}
+            onClick={onResetChecklist}
+            disabled={selectedCount === 0 || checklistLoading}>
+            <Reset />
+            Reset selection
+          </button>
+        </div>
+      )}
+
       {hasCheckbox && (
         <div className={styles.select_all}>
           <input
@@ -50,16 +70,16 @@ export const Controller: FC<Props> = ({
         <button
           type="button"
           className={styles.download}
-          disabled={!selectedCount}
+          disabled={!selectedCount || downloadLoading}
           onClick={() => {
-            if (selectedCount) {
+            if (selectedCount && !downloadLoading) {
               onDownload?.();
             }
           }}
           aria-label="Download selected rows"
           title={selectedCount ? 'Download selected rows' : 'Select rows to download'}>
           <DownloadsIcon color={iconColor} />
-          <span>Download</span>
+          <span>{downloadLoading ? 'Preparing CSV...' : 'Download'}</span>
         </button>
       </div>
     </div>

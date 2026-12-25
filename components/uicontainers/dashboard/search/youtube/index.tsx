@@ -9,12 +9,13 @@ import { useCurrentUser } from 'components/_context/user/current-user';
 import { useChannels, useCountries, useCategories } from 'components/_context/youtube';
 import { searchNavElements } from 'components/utils/resolver/navigation/tab';
 
-import { useMutation, useQuery } from '@apollo/client';
+import { useApolloClient, useMutation, useQuery } from '@apollo/client';
 import UNLOCK_YOUTUBE_LEAD from '../../../../../pages/api/mutation/youtube/unlock-youtube-lead.gql';
 import GET_CHECKLIST from '../../../../../pages/api/query/checklist/get-checklist.gql';
 import ADD_TO_CHECKLIST from '../../../../../pages/api/mutation/checklist/add-to-checklist.gql';
 import REMOVE_FROM_CHECKLIST from '../../../../../pages/api/mutation/checklist/remove-from-checklist.gql';
 import CLEAR_CHECKLIST from '../../../../../pages/api/mutation/checklist/clear-checklist.gql';
+import GET_UNLOCKED_YOUTUBE_CHANNELS_CSV from '../../../../../pages/api/query/youtube/get-unlocked-youtube-channels-csv.gql';
 
 export default function Index() {
   const { currentUser, loading: loadingUser } = useCurrentUser();
@@ -40,7 +41,9 @@ export default function Index() {
   const [filterResetKey, setFilterResetKey] = useState(0);
   const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([]);
   const [checklistErrorMessage, setChecklistErrorMessage] = useState('');
+  const [csvDownloadLoading, setCsvDownloadLoading] = useState(false);
 
+  const apolloClient = useApolloClient();
   const [unlockYoutubeLead, { loading: unlockLoading }] = useMutation(UNLOCK_YOUTUBE_LEAD);
   const [addToChecklist] = useMutation(ADD_TO_CHECKLIST);
   const [removeFromChecklist] = useMutation(REMOVE_FROM_CHECKLIST);
@@ -61,13 +64,16 @@ export default function Index() {
     }
   }, [checklistData]);
 
-  const resetFilters = async () => {
+  const resetFilters = () => {
     setSearchText(null);
     setCategory(null);
     setLocation(null);
     setIsUnlocked(null);
     setOffset(0);
     setFilterResetKey((key) => key + 1);
+  };
+
+  const resetChecklist = async () => {
     setChecklistErrorMessage('');
 
     try {
@@ -77,6 +83,40 @@ export default function Index() {
       setChecklistErrorMessage(
         checklistError instanceof Error ? checklistError.message : String(checklistError)
       );
+    }
+  };
+
+  const downloadSelectedChannels = async () => {
+    if (!selectedChannelIds.length) return;
+
+    setChecklistErrorMessage('');
+    setCsvDownloadLoading(true);
+    try {
+      const { data } = await apolloClient.query({
+        query: GET_UNLOCKED_YOUTUBE_CHANNELS_CSV,
+        variables: { input: { channelIds: selectedChannelIds } },
+        fetchPolicy: 'network-only'
+      });
+      const csvContent = data?.getUnlockedYoutubeChannelsCsv;
+      if (typeof csvContent !== 'string') {
+        throw new Error('The CSV export returned no data.');
+      }
+
+      const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `youtube-channels-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (downloadError) {
+      setChecklistErrorMessage(
+        downloadError instanceof Error ? downloadError.message : String(downloadError)
+      );
+    } finally {
+      setCsvDownloadLoading(false);
     }
   };
 
@@ -219,6 +259,10 @@ export default function Index() {
                     onUnlock={currentUser?.id ? promptToUnlock : undefined}
                     selectedRowIds={selectedChannelIds}
                     onSelectionChange={updateChecklistSelection}
+                    onDownloadSelected={downloadSelectedChannels}
+                    downloadLoading={csvDownloadLoading}
+                    onResetChecklist={currentUser?.id ? resetChecklist : undefined}
+                    checklistLoading={checklistLoading}
                   />
                 )}
                 {(loading || checklistLoading) && (
@@ -226,6 +270,11 @@ export default function Index() {
                     items={channels}
                     headersEnums={YoutubeTableEnum}
                     downloadListLabel="Add to Downloadlist"
+                    selectedRowIds={selectedChannelIds}
+                    onDownloadSelected={downloadSelectedChannels}
+                    downloadLoading={csvDownloadLoading}
+                    onResetChecklist={currentUser?.id ? resetChecklist : undefined}
+                    checklistLoading={checklistLoading}
                     loading
                   />
                 )}

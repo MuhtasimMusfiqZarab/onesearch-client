@@ -29,6 +29,10 @@ interface Props {
   linkKey?: string;
   selectedRowIds?: (string | number)[];
   onSelectionChange?: (selectedRowIds: (string | number)[]) => void;
+  onDownloadSelected?: () => void;
+  downloadLoading?: boolean;
+  onResetChecklist?: () => void;
+  checklistLoading?: boolean;
 }
 
 export const Table: FC<Props> = ({
@@ -52,7 +56,11 @@ export const Table: FC<Props> = ({
   colorUnlockedRows = false,
   linkKey,
   selectedRowIds,
-  onSelectionChange
+  onSelectionChange,
+  onDownloadSelected,
+  downloadLoading = false,
+  onResetChecklist,
+  checklistLoading = false
 }: Props): JSX.Element => {
   const router = useRouter();
   let [toggleBtn, setToggleBtn] = useState(false);
@@ -194,6 +202,10 @@ export const Table: FC<Props> = ({
     if (!isCheck.length) {
       return;
     }
+    if (onDownloadSelected) {
+      onDownloadSelected();
+      return;
+    }
 
     const selectedItems = safeItems.filter((item) => isCheck.includes(item?.id));
     const headerKeys = Object.keys(headersEnums);
@@ -259,6 +271,9 @@ export const Table: FC<Props> = ({
           downloadListLabel={downloadListLabel}
           onDownload={handleDownloadSelected}
           selectedCount={isCheck.length}
+          downloadLoading={downloadLoading}
+          onResetChecklist={onResetChecklist}
+          checklistLoading={checklistLoading}
         />
       )}
       <div className={styles.table_wrap}>
