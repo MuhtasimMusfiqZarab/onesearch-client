@@ -1,0 +1,7 @@
+mutation REMOVE_FROM_CHECKLIST($input: ChecklistItemsInput!) {
+  removeFromChecklist(input: $input) {
+    count
+    itemIds
+    platform
+  }
+}

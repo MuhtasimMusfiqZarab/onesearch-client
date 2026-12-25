@@ -15,6 +15,9 @@ const Navigation = ({ humberger }) => {
   const router = useRouter();
 
   const { currentUser, loading } = useCurrentUser();
+  const visibleTopNavElements = topNavElements.filter(
+    (menu) => menu.title !== 'Dashboard' || Boolean(currentUser?.id)
+  );
 
   const handleActive = (e) => {
     setActive(e.target.innerText);
@@ -23,7 +26,7 @@ const Navigation = ({ humberger }) => {
   return (
     <nav className={`primary__navigation ${humberger ? 'nav-open' : ''}`}>
       <ul>
-        {topNavElements.map((menu) => (
+        {visibleTopNavElements.map((menu) => (
           <li key={menu.title} className={IsCurrentRoute(menu, router.pathname) ? 'active' : ''}>
             <Link href={menu.route} legacyBehavior>
               <a onClick={handleActive}>{menu.title}</a>

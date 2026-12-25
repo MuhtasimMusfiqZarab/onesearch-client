@@ -10,6 +10,7 @@ const ChannelsContext = createContext({
   refetch: null,
   setCategory: null,
   setLocation: null,
+  setIsUnlocked: null,
   loading: null,
   total: null,
   searchText: null,
@@ -19,6 +20,7 @@ const ChannelsContext = createContext({
 function ChannelsProvider({ children }) {
   const [category, setCategory] = useState<string>(null);
   const [location, setLocation] = useState<string>(null);
+  const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
   const [searchText, setSearchText] = useState<string>(null);
 
   const [limit, setLimit] = useState<number>(10);
@@ -29,6 +31,7 @@ function ChannelsProvider({ children }) {
       data: {
         socialblade_category: category,
         location: location,
+        isUnlocked,
         searchText,
         limit,
         offset: offset
@@ -47,6 +50,7 @@ function ChannelsProvider({ children }) {
         refetch,
         setCategory,
         setLocation,
+        setIsUnlocked,
         loading,
         total: data?.getAllChannels?.totalCount ?? 0,
         searchText,

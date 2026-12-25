@@ -1,0 +1,6 @@
+mutation UNLOCK_YOUTUBE_LEADS($input: BulkYoutubeUnlockInput!) {
+  unlockYoutubeLeads(input: $input) {
+    userId
+    youtubeId
+  }
+}

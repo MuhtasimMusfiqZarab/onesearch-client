@@ -21,9 +21,6 @@ query channel($id: String!) {
     twitter
     updatedAt
     # updatedBy
-    users {
-      id
-    }
     views
   }
 }

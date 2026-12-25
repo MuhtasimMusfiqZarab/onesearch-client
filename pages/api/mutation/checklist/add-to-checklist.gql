@@ -1,0 +1,7 @@
+mutation ADD_TO_CHECKLIST($input: ChecklistItemsInput!) {
+  addToChecklist(input: $input) {
+    count
+    itemIds
+    platform
+  }
+}

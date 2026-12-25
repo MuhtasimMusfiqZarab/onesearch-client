@@ -1,0 +1,7 @@
+query GET_CHECKLIST($platform: ChecklistPlatform!) {
+  getChecklist(platform: $platform) {
+    count
+    itemIds
+    platform
+  }
+}

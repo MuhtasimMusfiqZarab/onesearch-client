@@ -1,0 +1,7 @@
+mutation CLEAR_CHECKLIST($platform: ChecklistPlatform!) {
+  clearChecklist(platform: $platform) {
+    count
+    itemIds
+    platform
+  }
+}

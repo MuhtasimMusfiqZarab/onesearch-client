@@ -64,15 +64,11 @@ query GET_USER($id: String!) {
     }
     youtube {
       channel_name
-      createdAt
-      # createdBy
+      channel_url
       id
+      isUnlocked
       joined
-      location
-      socialblade_category
       subscribers
-      updatedAt
-      # updatedBy
       views
     }
   }

@@ -24,6 +24,10 @@
     font-weight: 500;
   }
 
+  input[type='checkbox'] {
+    accent-color: $os-tertiary;
+  }
+
   .sortButton {
     display: inline-flex;
     align-items: center;
@@ -61,7 +65,6 @@
     &:hover:not(.thead tr),
     &.active_row {
       background: $clr-gray350 !important;
-      cursor: pointer;
     }
 
     &:last-child {
@@ -136,9 +139,26 @@
     }
   }
 
+  .unlockedRow .td {
+    color: $os-primary-dark;
+
+    a {
+      color: $os-primary-dark;
+    }
+  }
+
   a {
     text-decoration: none;
     color: $os-primary;
+  }
+
+  .channelNameLink {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
   }
 
   .request_id_link {
@@ -294,6 +314,61 @@
   }
 }
 
+.checklistActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-right: auto;
+  color: $os-secondary;
+  font-size: 0.875rem;
+  white-space: nowrap;
+
+  @media (max-width: 767px) {
+    gap: 0.5rem;
+  }
+}
+
+.checklistReset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid $os-tertiary;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: $os-tertiary;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+
+  svg {
+    width: 16px;
+    height: 16px;
+
+    path {
+      fill: $os-tertiary;
+      transition: fill 0.25s ease;
+    }
+  }
+
+  &:hover:not(:disabled) {
+    background-color: $os-tertiary;
+    border-color: $os-tertiary;
+    color: #fff;
+
+    svg path {
+      fill: #fff;
+    }
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+}
+
 .select_all {
   display: none;
 
@@ -312,6 +387,91 @@
     gap: 10px;
   }
 
+  button.wishlist,
+  button.unlock,
+  button.download {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  button.wishlist,
+  button.unlock,
+  button.download {
+    border: 1px solid;
+    border-radius: 4px;
+    padding: 6px 10px;
+    transition:
+      background-color 0.25s ease,
+      border-color 0.25s ease,
+      color 0.25s ease;
+  }
+
+  button.wishlist {
+    border-color: $os-secondary-theme;
+    color: $os-secondary-theme;
+  }
+
+  button.unlock {
+    border-color: $clr-tertiary-dark;
+    color: $clr-tertiary-dark;
+  }
+
+  button.download {
+    border-color: $clr-light;
+    color: $clr-light;
+  }
+
+  button.unlock svg path,
+  button.unlock svg rect,
+  button.unlock svg circle {
+    stroke: $clr-tertiary-dark;
+  }
+
+  button.download svg path {
+    fill: $clr-light;
+  }
+
+  button.wishlist svg path {
+    stroke: $os-secondary-theme;
+  }
+
+  button.unlock svg path,
+  button.unlock svg rect,
+  button.unlock svg circle,
+  button.download svg path,
+  button.wishlist svg path {
+    transition:
+      fill 0.25s ease,
+      stroke 0.25s ease;
+  }
+
+  button.wishlist:disabled,
+  button.unlock:disabled,
+  button.download:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  button.wishlist svg,
+  button.unlock svg,
+  button.download svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  @media (max-width: 767px) {
+    button.wishlist svg,
+    button.unlock svg,
+    button.download svg {
+      width: 11px;
+      height: 11px;
+    }
+  }
+
   .wishlist,
   .unlock,
   .download {
@@ -327,7 +487,7 @@
       height: auto;
     }
 
-    &:hover {
+    &:hover:not(:disabled) {
       color: $os-primary-dark;
       font-weight: 600;
 
@@ -348,6 +508,39 @@
       span {
         display: none;
       }
+    }
+  }
+
+  button.wishlist:hover:not(:disabled) {
+    background-color: $os-secondary-theme;
+    border-color: $os-secondary-theme;
+    color: #fff;
+
+    svg path {
+      stroke: #fff;
+    }
+  }
+
+  button.unlock:hover:not(:disabled) {
+    background-color: $clr-tertiary-dark;
+    border-color: $clr-tertiary-dark;
+    color: #fff;
+
+    svg path,
+    svg rect,
+    svg circle {
+      stroke: #fff;
+    }
+  }
+
+  button.download:hover:not(:disabled) {
+    background-color: $clr-light;
+    border-color: $clr-light;
+    color: #fff;
+
+    svg path {
+      fill: #fff;
+      stroke: #fff;
     }
   }
 }

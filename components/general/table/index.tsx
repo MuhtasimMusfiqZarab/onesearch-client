@@ -12,6 +12,8 @@ interface Props {
   headersEnums: object;
   hasController?: boolean;
   hasCheckbox?: boolean;
+  showSaveInDownloadList?: boolean;
+  downloadListLabel?: string;
   loading?: boolean;
   parentRoute?: string;
   isLocked?: boolean;
@@ -23,6 +25,19 @@ interface Props {
   sortable?: boolean;
   sortableKeys?: string[];
   allRowsUnlocked?: boolean;
+  colorUnlockedRows?: boolean;
+  linkKey?: string;
+  selectedRowIds?: (string | number)[];
+  onSelectionChange?: (selectedRowIds: (string | number)[]) => void;
+  onDownloadSelected?: () => void;
+  downloadLoading?: boolean;
+  downloadDisabled?: boolean;
+  downloadTooltip?: string;
+  onUnlockSelected?: () => void;
+  unlockDisabled?: boolean;
+  unlockLoading?: boolean;
+  onResetChecklist?: () => void;
+  checklistLoading?: boolean;
 }
 
 export const Table: FC<Props> = ({
@@ -30,6 +45,8 @@ export const Table: FC<Props> = ({
   headersEnums,
   hasController = true,
   hasCheckbox = true,
+  showSaveInDownloadList = true,
+  downloadListLabel = 'Save in Downloadlist',
   loading = false,
   parentRoute,
   isLocked = true,
@@ -40,7 +57,20 @@ export const Table: FC<Props> = ({
   clickableRows = false,
   sortable = false,
   sortableKeys,
-  allRowsUnlocked = false
+  allRowsUnlocked = false,
+  colorUnlockedRows = false,
+  linkKey,
+  selectedRowIds,
+  onSelectionChange,
+  onDownloadSelected,
+  downloadLoading = false,
+  downloadDisabled = false,
+  downloadTooltip,
+  onUnlockSelected,
+  unlockDisabled = false,
+  unlockLoading = false,
+  onResetChecklist,
+  checklistLoading = false
 }: Props): JSX.Element => {
   const router = useRouter();
   let [toggleBtn, setToggleBtn] = useState(false);
@@ -48,12 +78,13 @@ export const Table: FC<Props> = ({
     null
   );
 
-  const [isCheckAll, setIsCheckAll] = useState(false);
-  const [isCheck, setIsCheck] = useState<(string | number)[]>([]);
+  const safeItems = Array.isArray(items) ? items : [];
+  const [localSelectedRowIds, setLocalSelectedRowIds] = useState<(string | number)[]>([]);
+  const isCheck = selectedRowIds ?? localSelectedRowIds;
+  const isCheckAll = safeItems.length > 0 && safeItems.every((item) => isCheck.includes(item.id));
   const [rowLockMap, setRowLockMap] = useState<Record<string | number, boolean>>({});
 
   const [dummyArray, setDummyArray] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  const safeItems = Array.isArray(items) ? items : [];
   const sortedItems = sortConfig
     ? [...safeItems].sort((left, right) => {
         const leftValue = left?.[sortConfig.key];
@@ -89,22 +120,24 @@ export const Table: FC<Props> = ({
 
   useEffect(() => {
     if (forceLocked) {
-      setRowLockMap({});
+      setRowLockMap((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
 
     setRowLockMap((prev) => {
       const next = { ...prev };
+      let hasNewRows = false;
 
       safeItems.forEach((item) => {
         const itemId = item?.id;
         if (itemId === undefined || itemId === null) return;
         if (!(String(itemId) in next)) {
           next[String(itemId)] = false;
+          hasNewRows = true;
         }
       });
 
-      return next;
+      return hasNewRows ? next : prev;
     });
   }, [safeItems, forceLocked]);
 
@@ -121,17 +154,19 @@ export const Table: FC<Props> = ({
     return isUserUnlocked || Boolean(rowLockMap[String(rowId)]);
   };
 
-  const handleSelectAll = (e) => {
-    const nextState = !isCheckAll;
-    setIsCheckAll(nextState);
+  const handleSelectAll = () => {
+    const currentPageIds = safeItems.map((item) => item.id);
+    const currentPageIdSet = new Set(currentPageIds);
+    const nextSelection = isCheckAll
+      ? selectedRowIds !== undefined
+        ? isCheck.filter((id) => !currentPageIdSet.has(id))
+        : []
+      : selectedRowIds !== undefined
+        ? Array.from(new Set([...isCheck, ...currentPageIds]))
+        : currentPageIds;
 
-    if (nextState) {
-      const selectableRows = safeItems.filter((item) => isRowUnlocked(item));
-      setIsCheck(selectableRows.map((item) => item.id));
-      return;
-    }
-
-    setIsCheck([]);
+    if (selectedRowIds === undefined) setLocalSelectedRowIds(nextSelection);
+    onSelectionChange?.(nextSelection);
   };
 
   const handleClick = (e) => {
@@ -139,16 +174,13 @@ export const Table: FC<Props> = ({
     const itemId = id;
     const item = safeItems.find((entry) => entry?.id === itemId);
 
-    if (!item || !isRowUnlocked(item)) {
-      return;
-    }
+    if (!item) return;
 
-    if (checked) {
-      setIsCheck((prev) => [...prev, itemId]);
-      return;
-    }
-
-    setIsCheck((prev) => prev.filter((entry) => entry !== itemId));
+    const nextSelection = checked
+      ? Array.from(new Set([...isCheck, itemId]))
+      : isCheck.filter((entry) => entry !== itemId);
+    if (selectedRowIds === undefined) setLocalSelectedRowIds(nextSelection);
+    onSelectionChange?.(nextSelection);
   };
 
   const handleToggleBtn = () => {
@@ -178,6 +210,10 @@ export const Table: FC<Props> = ({
 
   const handleDownloadSelected = () => {
     if (!isCheck.length) {
+      return;
+    }
+    if (onDownloadSelected) {
+      onDownloadSelected();
       return;
     }
 
@@ -241,8 +277,18 @@ export const Table: FC<Props> = ({
       {hasController && hasCheckbox && (
         <Controller
           hasCheckbox={hasCheckbox}
+          showSaveInDownloadList={showSaveInDownloadList}
+          downloadListLabel={downloadListLabel}
           onDownload={handleDownloadSelected}
           selectedCount={isCheck.length}
+          downloadLoading={downloadLoading}
+          downloadDisabled={downloadDisabled}
+          downloadTooltip={downloadTooltip}
+          onUnlockSelected={onUnlockSelected}
+          unlockDisabled={unlockDisabled}
+          unlockLoading={unlockLoading}
+          onResetChecklist={onResetChecklist}
+          checklistLoading={checklistLoading}
         />
       )}
       <div className={styles.table_wrap}>
@@ -315,7 +361,7 @@ export const Table: FC<Props> = ({
                     key={index}
                     className={`${styles.tr} ${toggleBtn ? styles.expand : ''} ${
                       isCheck.includes(item.id) ? styles.active_row : ''
-                    }`}
+                    } ${colorUnlockedRows && rowIsUnlocked ? styles.unlockedRow : ''}`}
                     onClick={() => {
                       if (clickableRows && rowIsUnlocked && parentRoute) {
                         router.push(`${parentRoute}/${encodeURIComponent(String(item.id))}`);
@@ -329,7 +375,6 @@ export const Table: FC<Props> = ({
                           id={item.id}
                           onChange={handleClick}
                           onClick={(event) => event.stopPropagation()}
-                          disabled={!rowIsUnlocked}
                           checked={isCheck.includes(item.id)}
                         />
                       </td>
@@ -354,9 +399,11 @@ export const Table: FC<Props> = ({
                                 {value}
                               </a>
                             )
-                          ) : rowIsUnlocked && parentRoute ? (
+                          ) : rowIsUnlocked && parentRoute && (!linkKey || key === linkKey) ? (
                             <Link href={`${parentRoute}/${item.id}`} legacyBehavior>
-                              <a>{value}</a>
+                              <a className={key === linkKey ? styles.channelNameLink : undefined}>
+                                {value}
+                              </a>
                             </Link>
                           ) : (
                             <span>{value}</span>
