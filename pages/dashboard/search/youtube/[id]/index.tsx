@@ -4,6 +4,7 @@ import DashboardLayout from 'components/layouts/dashboard';
 import { useRouter } from 'next/router';
 import { useQuery } from '@apollo/client';
 import Link from 'next/link';
+import { Loader } from 'components/general';
 
 import GET_CHANNEL from '../../../../../pages/api/query/youtube/get-channel.gql';
 import {
@@ -12,7 +13,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Save,
-  Lock,
   DownloadsIcon
 } from 'components/_icons';
 import styles from './styles.module.scss';
@@ -21,7 +21,7 @@ export default function Channel() {
   const router = useRouter();
   const channelId = typeof router.query.id === 'string' ? router.query.id : undefined;
 
-  const { data, error } = useQuery(GET_CHANNEL, {
+  const { data, error, loading } = useQuery(GET_CHANNEL, {
     variables: {
       id: channelId || ''
     },
@@ -32,6 +32,7 @@ export default function Channel() {
     return <p>{error.message}</p>;
   }
 
+  const isLoading = loading || !router.isReady || !channelId;
   const channel = data?.channel;
   const updatedAt = channel?.updatedAt ? new Date(channel.updatedAt).toDateString() : 'Recently';
 
@@ -52,29 +53,25 @@ export default function Channel() {
             </Link>
           </div>
           <div className={styles.user_infos_header}>
-            <h1>{channel?.channel_name}</h1>
-
+            <h1>{isLoading ? <Loader isTextBox /> : channel?.channel_name}</h1>
             <div className={styles.controller_list}>
               <a href="#" className={styles.wishlist}>
-                <Save color={'#8F8F8F'} />
+                <Save color="#8F8F8F" />
                 <span>Save in Wishlist</span>
               </a>
-              <a href="#" className={styles.unlock}>
-                <Lock color={'#8F8F8F'} />
-                <span>Unlock</span>
-              </a>
               <a href="#" className={styles.download}>
-                <DownloadsIcon color={'#8F8F8F'} />
+                <DownloadsIcon color="#8F8F8F" />
                 <span>Download</span>
               </a>
             </div>
           </div>
 
-          <Channel.BasicInfo data={channel} />
-          <Channel.AnvancedInfo data={channel} />
+          <Channel.BasicInfo data={channel} loading={isLoading} />
+          <Channel.AnvancedInfo data={channel} loading={isLoading} />
 
           <div className={styles.update}>
-            <span className={styles.update__last}>Last Updated: {updatedAt}</span>
+            <span className={styles.update__last}>Last Updated:</span>
+            {isLoading ? <Loader isTextBox /> : <span>{updatedAt}</span>}
             {/* <a href="#" className="btn">
               Request for Update
             </a> */}
@@ -85,7 +82,7 @@ export default function Channel() {
   );
 }
 
-Channel.BasicInfo = ({ data }: { data?: any }) => {
+Channel.BasicInfo = ({ data, loading }: { data?: any; loading?: boolean }) => {
   return (
     <>
       <div className={styles.basic__info}>
@@ -93,27 +90,27 @@ Channel.BasicInfo = ({ data }: { data?: any }) => {
         <ul>
           <li>
             <span className={styles.info__title}>Channel name:</span>
-            {data?.channel_name ?? 'null'}
+            {loading ? <Loader isTextBox /> : data?.channel_name ?? 'null'}
           </li>
           <li>
             <span className={styles.info__title}>Subscribers:</span>
-            {data?.subscribers ?? 'null'}
+            {loading ? <Loader isTextBox /> : data?.subscribers ?? 'null'}
           </li>
           <li>
             <span className={styles.info__title}>Category:</span>
-            {data?.socialblade_category ?? 'null'}
+            {loading ? <Loader isTextBox /> : data?.socialblade_category ?? 'null'}
           </li>
           <li>
             <span className={styles.info__title}>Views:</span>
-            {data?.views ?? 'null'}
+            {loading ? <Loader isTextBox /> : data?.views ?? 'null'}
           </li>
           <li>
             <span className={styles.info__title}>Location:</span>
-            {data?.location ?? 'null'}
+            {loading ? <Loader isTextBox /> : data?.location ?? 'null'}
           </li>
           <li>
             <span className={styles.info__title}>Joining Date:</span>
-            {data?.joined ?? 'null'}
+            {loading ? <Loader isTextBox /> : data?.joined ?? 'null'}
           </li>
         </ul>
       </div>
@@ -121,7 +118,7 @@ Channel.BasicInfo = ({ data }: { data?: any }) => {
   );
 };
 
-Channel.AnvancedInfo = ({ data }: { data?: any }) => {
+Channel.AnvancedInfo = ({ data, loading }: { data?: any; loading?: boolean }) => {
   return (
     <div className={styles.advanced__info}>
       <h3>Advanced information</h3>
@@ -129,46 +126,64 @@ Channel.AnvancedInfo = ({ data }: { data?: any }) => {
         <li>
           <span className={styles.info__title}>Email:</span>
           <div className={styles.info__description}>
-            {Array.isArray(data?.bio_email) && data.bio_email.length > 0
-              ? data.bio_email.join(', ')
-              : 'null'}
+            {loading ? (
+              <Loader isTextBox />
+            ) : Array.isArray(data?.bio_email) && data.bio_email.length > 0 ? (
+              data.bio_email.join(', ')
+            ) : (
+              'null'
+            )}
           </div>
         </li>
         <li>
           <span className={styles.info__title}>Facebook:</span>
-          <div className={styles.info__description}>{data?.facebook ?? 'null'}</div>
+          <div className={styles.info__description}>
+            {loading ? <Loader isTextBox /> : data?.facebook ?? 'null'}
+          </div>
         </li>
         <li>
           <span className={styles.info__title}>Instagram:</span>
-          <div className={styles.info__description}>{data?.instagram ?? 'null'}</div>
+          <div className={styles.info__description}>
+            {loading ? <Loader isTextBox /> : data?.instagram ?? 'null'}
+          </div>
         </li>
         <li>
           <span className={styles.info__title}>Pinterest:</span>
-          <div className={styles.info__description}>{data?.pinterest ?? 'null'}</div>
+          <div className={styles.info__description}>
+            {loading ? <Loader isTextBox /> : data?.pinterest ?? 'null'}
+          </div>
         </li>
         <li>
           <span className={styles.info__title}>TikTok:</span>
-          <div className={styles.info__description}>{data?.tiktok ?? 'null'}</div>
+          <div className={styles.info__description}>
+            {loading ? <Loader isTextBox /> : data?.tiktok ?? 'null'}
+          </div>
         </li>
         <li>
           <span className={styles.info__title}>Twitter:</span>
-          <div className={styles.info__description}>{data?.twitter ?? 'null'}</div>
+          <div className={styles.info__description}>
+            {loading ? <Loader isTextBox /> : data?.twitter ?? 'null'}
+          </div>
         </li>
         <li>
           <span className={styles.info__title}>Channel URL:</span>
           <div className={styles.info__description}>
-            <div className={styles.info__item}>
-              <a href={data?.channel_url ?? '#'} target="_blank" rel="noreferrer">
-                {data?.channel_url ?? 'No URL available'}
-              </a>
-            </div>
+            {loading ? (
+              <Loader isTextBox />
+            ) : (
+              <div className={styles.info__item}>
+                <a href={data?.channel_url ?? '#'} target="_blank" rel="noreferrer">
+                  {data?.channel_url ?? 'No URL available'}
+                </a>
+              </div>
+            )}
           </div>
         </li>
 
         <li>
           <span className={styles.info__title}>Description:</span>
           <div className={styles.info__description}>
-            {data?.description ?? 'No description available'}
+            {loading ? <Loader isTextBox /> : data?.description ?? 'No description available'}
           </div>
         </li>
       </ul>

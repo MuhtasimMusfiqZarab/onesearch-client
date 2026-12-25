@@ -8,6 +8,7 @@ interface Props {
   setOffset?: any;
   isSearch: boolean;
   isInline?: any;
+  resetLabel?: string;
 }
 
 export const Dropdown: FC<Props> = ({
@@ -16,11 +17,12 @@ export const Dropdown: FC<Props> = ({
   setItem,
   setOffset,
   isSearch,
-  isInline
+  isInline,
+  resetLabel = '-'
 }: Props): JSX.Element => {
   const dropWrap = useRef(null);
   const [opened, setOpened] = useState<boolean>(false);
-  const [selectedItem, setSelectedItem] = useState<string>('-');
+  const [selectedItem, setSelectedItem] = useState<string>(resetLabel);
   const [searchValue, setSearchValue] = useState<string>('');
   const [options, setOptions] = useState([]);
 
@@ -34,7 +36,7 @@ export const Dropdown: FC<Props> = ({
 
   const resetFilter = () => {
     setOpened(false);
-    setSelectedItem('-');
+    setSelectedItem(resetLabel);
     setSearchValue('');
     setItem(null);
     setOffset(0);

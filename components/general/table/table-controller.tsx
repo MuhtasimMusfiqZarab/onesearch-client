@@ -1,15 +1,19 @@
 import React, { FC, useState } from 'react';
-import { Save, Lock, DownloadsIcon } from 'components/_icons';
+import { Save, UnlockIcon, DownloadsIcon } from 'components/_icons';
 import styles from './styles.module.scss';
 
 interface Props {
   hasCheckbox?: boolean;
+  showSaveInDownloadList?: boolean;
+  downloadListLabel?: string;
   onDownload?: () => void;
   selectedCount?: number;
 }
 
 export const Controller: FC<Props> = ({
   hasCheckbox = true,
+  showSaveInDownloadList = true,
+  downloadListLabel = 'Save in Downloadlist',
   onDownload,
   selectedCount = 0
 }: Props): JSX.Element => {
@@ -29,19 +33,25 @@ export const Controller: FC<Props> = ({
       )}
 
       <div className={styles.controller_list}>
-        <a href="#" className={styles.wishlist}>
-          <Save color={iconColor} />
-          <span>Save in Downloadlist</span>
-        </a>
-        <a href="#" className={styles.unlock}>
-          <Lock color={iconColor} />
+        {showSaveInDownloadList && (
+          <button
+            type="button"
+            className={styles.wishlist}
+            disabled={!selectedCount}
+            title={selectedCount ? downloadListLabel : 'Select rows to add to Downloadlist'}>
+            <Save color={iconColor} />
+            <span>{downloadListLabel}</span>
+          </button>
+        )}
+        <button type="button" className={styles.unlock} disabled={!selectedCount}>
+          <UnlockIcon color="#10b981" />
           <span>Unlock</span>
-        </a>
-        <a
-          href="#"
+        </button>
+        <button
+          type="button"
           className={styles.download}
-          onClick={(event) => {
-            event.preventDefault();
+          disabled={!selectedCount}
+          onClick={() => {
             if (selectedCount) {
               onDownload?.();
             }
@@ -50,7 +60,7 @@ export const Controller: FC<Props> = ({
           title={selectedCount ? 'Download selected rows' : 'Select rows to download'}>
           <DownloadsIcon color={iconColor} />
           <span>Download</span>
-        </a>
+        </button>
       </div>
     </div>
   );

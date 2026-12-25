@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Modal from 'components/general/modal';
 import { Filter, Reset } from 'components/_icons';
@@ -9,8 +9,12 @@ import { useCurrentUser } from 'components/_context/user/current-user';
 import { useChannels, useCountries, useCategories } from 'components/_context/youtube';
 import { searchNavElements } from 'components/utils/resolver/navigation/tab';
 
-import { useMutation } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client';
 import UNLOCK_YOUTUBE_LEAD from '../../../../../pages/api/mutation/youtube/unlock-youtube-lead.gql';
+import GET_CHECKLIST from '../../../../../pages/api/query/checklist/get-checklist.gql';
+import ADD_TO_CHECKLIST from '../../../../../pages/api/mutation/checklist/add-to-checklist.gql';
+import REMOVE_FROM_CHECKLIST from '../../../../../pages/api/mutation/checklist/remove-from-checklist.gql';
+import CLEAR_CHECKLIST from '../../../../../pages/api/mutation/checklist/clear-checklist.gql';
 
 export default function Index() {
   const { currentUser, loading: loadingUser } = useCurrentUser();
@@ -20,6 +24,7 @@ export default function Index() {
     setCategory,
     offset,
     setLocation,
+    setIsUnlocked,
     loading,
     total,
     searchText,
@@ -32,9 +37,77 @@ export default function Index() {
   const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null);
   const [unlockedItems, setUnlockedItems] = useState<{ id: string }[]>([]);
   const [unlockRequestErrorMessage, setUnlockRequestErrorMessage] = useState('');
+  const [filterResetKey, setFilterResetKey] = useState(0);
+  const [selectedChannelIds, setSelectedChannelIds] = useState<string[]>([]);
+  const [checklistErrorMessage, setChecklistErrorMessage] = useState('');
 
   const [unlockYoutubeLead, { loading: unlockLoading }] = useMutation(UNLOCK_YOUTUBE_LEAD);
+  const [addToChecklist] = useMutation(ADD_TO_CHECKLIST);
+  const [removeFromChecklist] = useMutation(REMOVE_FROM_CHECKLIST);
+  const [clearChecklist] = useMutation(CLEAR_CHECKLIST);
+  const {
+    data: checklistData,
+    loading: checklistLoading,
+    error: checklistQueryError
+  } = useQuery(GET_CHECKLIST, {
+    variables: { platform: 'Youtube' },
+    skip: !currentUser?.id
+  });
   const unlockErrorMessage = unlockRequestErrorMessage;
+
+  useEffect(() => {
+    if (checklistData?.getChecklist) {
+      setSelectedChannelIds(checklistData.getChecklist.itemIds);
+    }
+  }, [checklistData]);
+
+  const resetFilters = async () => {
+    setSearchText(null);
+    setCategory(null);
+    setLocation(null);
+    setIsUnlocked(null);
+    setOffset(0);
+    setFilterResetKey((key) => key + 1);
+    setChecklistErrorMessage('');
+
+    try {
+      const { data } = await clearChecklist({ variables: { platform: 'Youtube' } });
+      setSelectedChannelIds(data?.clearChecklist?.itemIds ?? []);
+    } catch (checklistError) {
+      setChecklistErrorMessage(
+        checklistError instanceof Error ? checklistError.message : String(checklistError)
+      );
+    }
+  };
+
+  const updateChecklistSelection = async (ids: (string | number)[]) => {
+    const nextIds = Array.from(new Set(ids.map(String)));
+    const additions = nextIds.filter((id) => !selectedChannelIds.includes(id));
+    const removals = selectedChannelIds.filter((id) => !nextIds.includes(id));
+
+    if (additions.length === 0 && removals.length === 0) return;
+
+    const previousIds = selectedChannelIds;
+    setSelectedChannelIds(nextIds);
+    setChecklistErrorMessage('');
+
+    try {
+      if (additions.length > 0) {
+        await addToChecklist({
+          variables: { input: { platform: 'Youtube', itemIds: additions } }
+        });
+      } else {
+        await removeFromChecklist({
+          variables: { input: { platform: 'Youtube', itemIds: removals } }
+        });
+      }
+    } catch (checklistError) {
+      setSelectedChannelIds(previousIds);
+      setChecklistErrorMessage(
+        checklistError instanceof Error ? checklistError.message : String(checklistError)
+      );
+    }
+  };
 
   const promptToUnlock = (id: string) => {
     setUnlockRequestErrorMessage('');
@@ -82,7 +155,7 @@ export default function Index() {
               <div className={styles.search_wrap}>
                 <SearchBox searchText={searchText} setSearchText={setSearchText} />
 
-                <button className={styles.reset_form}>
+                <button type="button" className={styles.reset_form} onClick={resetFilters}>
                   <Reset />
                   Reset
                 </button>
@@ -94,6 +167,7 @@ export default function Index() {
 
               <div className={styles.filterItems}>
                 <Dropdown
+                  key={`category-${filterResetKey}`}
                   title="Category"
                   setItem={setCategory}
                   setOffset={setOffset}
@@ -102,11 +176,23 @@ export default function Index() {
                 />
 
                 <Dropdown
+                  key={`country-${filterResetKey}`}
                   title="Countries"
                   setItem={setLocation}
                   setOffset={setOffset}
                   items={countries}
                   isSearch={true}
+                />
+                <Dropdown
+                  key={`status-${filterResetKey}`}
+                  title="Status"
+                  setItem={(status) =>
+                    setIsUnlocked(status === 'Unlocked' ? true : status === 'Locked' ? false : null)
+                  }
+                  setOffset={setOffset}
+                  items={['Unlocked', 'Locked']}
+                  isSearch={false}
+                  resetLabel="All"
                 />
               </div>
               <div className={styles.filterItems}>{/* <Slider /> */}</div>
@@ -114,19 +200,35 @@ export default function Index() {
 
             <div className={styles.container}>
               <div className={styles.container__table}>
-                {channels?.length > 0 && (
+                {(checklistErrorMessage || checklistQueryError) && (
+                  <p role="alert">
+                    {checklistErrorMessage || checklistQueryError?.message}
+                  </p>
+                )}
+                {channels?.length > 0 && !checklistLoading && (
                   <Table
                     items={channels}
                     headersEnums={YoutubeTableEnum}
                     parentRoute="/dashboard/search/youtube"
+                    downloadListLabel="Add to Downloadlist"
                     isLocked={true}
                     forceLocked={!currentUser?.id}
+                    colorUnlockedRows
+                    linkKey="channel_name"
                     unlockedItems={unlockedItems}
                     onUnlock={currentUser?.id ? promptToUnlock : undefined}
-                    clickableRows
+                    selectedRowIds={selectedChannelIds}
+                    onSelectionChange={updateChecklistSelection}
                   />
                 )}
-                {loading && <Table items={channels} headersEnums={YoutubeTableEnum} loading />}
+                {(loading || checklistLoading) && (
+                  <Table
+                    items={channels}
+                    headersEnums={YoutubeTableEnum}
+                    downloadListLabel="Add to Downloadlist"
+                    loading
+                  />
+                )}
                 {!loading && channels?.length === 0 && <NotFound />}
               </div>
 
@@ -148,6 +250,7 @@ export default function Index() {
           <h3>Edit Filters</h3>
           <div className={styles.filterItems}>
             <Dropdown
+              key={`modal-category-${filterResetKey}`}
               title="Category"
               setItem={setCategory}
               setOffset={setOffset}
@@ -157,12 +260,25 @@ export default function Index() {
             />
 
             <Dropdown
+              key={`modal-country-${filterResetKey}`}
               title="Countries"
               setItem={setLocation}
               setOffset={setOffset}
               items={countries}
               isSearch={true}
               isInline={true}
+            />
+            <Dropdown
+              key={`modal-status-${filterResetKey}`}
+              title="Status"
+              setItem={(status) =>
+                setIsUnlocked(status === 'Unlocked' ? true : status === 'Locked' ? false : null)
+              }
+              setOffset={setOffset}
+              items={['Unlocked', 'Locked']}
+              isSearch={false}
+              isInline={true}
+              resetLabel="All"
             />
           </div>
           <div className="text-center">

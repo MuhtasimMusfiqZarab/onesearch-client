@@ -3,9 +3,12 @@ import { Text } from '../text';
 import { Heading } from '../heading';
 import { Tabs } from '../tabs';
 import DashboardImage from '../../../../public/dashboard.png';
+import { useCurrentUser } from 'components/_context/user/current-user';
 import styles from './styles.module.scss';
 
 export default function Services() {
+  const { currentUser } = useCurrentUser();
+
   return (
     <div className={styles.services_wrap}>
       <div className={styles.text__box_mobile}>
@@ -34,7 +37,7 @@ export default function Services() {
             isButton={true}
             buttonText="Go to Dashboard"
             buttonClasses="btn btn_outline_secondary"
-            buttonUrl="/dashboard/search/youtube"
+            buttonUrl={currentUser?.id ? '/dashboard/search/youtube' : '/login'}
           />
 
           <div id="features" className={`${styles.features_wrap__thumbnail}`}>
