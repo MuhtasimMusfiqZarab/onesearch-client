@@ -9,6 +9,11 @@ interface Props {
   onDownload?: () => void;
   selectedCount?: number;
   downloadLoading?: boolean;
+  downloadDisabled?: boolean;
+  downloadTooltip?: string;
+  onUnlockSelected?: () => void;
+  unlockDisabled?: boolean;
+  unlockLoading?: boolean;
   onResetChecklist?: () => void;
   checklistLoading?: boolean;
 }
@@ -20,6 +25,11 @@ export const Controller: FC<Props> = ({
   onDownload,
   selectedCount = 0,
   downloadLoading = false,
+  downloadDisabled = false,
+  downloadTooltip,
+  onUnlockSelected,
+  unlockDisabled = false,
+  unlockLoading = false,
   onResetChecklist,
   checklistLoading = false
 }: Props): JSX.Element => {
@@ -63,21 +73,29 @@ export const Controller: FC<Props> = ({
             <span>{downloadListLabel}</span>
           </button>
         )}
-        <button type="button" className={styles.unlock} disabled={!selectedCount}>
+        <button
+          type="button"
+          className={styles.unlock}
+          disabled={!selectedCount || unlockDisabled || unlockLoading}
+          onClick={() => {
+            if (selectedCount && !unlockDisabled && !unlockLoading) {
+              onUnlockSelected?.();
+            }
+          }}>
           <UnlockIcon color="#10b981" />
-          <span>Unlock</span>
+          <span>{unlockLoading ? 'Unlocking...' : 'Unlock'}</span>
         </button>
         <button
           type="button"
           className={styles.download}
-          disabled={!selectedCount || downloadLoading}
+          disabled={!selectedCount || downloadLoading || downloadDisabled}
           onClick={() => {
-            if (selectedCount && !downloadLoading) {
+            if (selectedCount && !downloadLoading && !downloadDisabled) {
               onDownload?.();
             }
           }}
           aria-label="Download selected rows"
-          title={selectedCount ? 'Download selected rows' : 'Select rows to download'}>
+          title={downloadTooltip ?? (selectedCount ? 'Download selected rows' : 'Select rows to download')}>
           <DownloadsIcon color={iconColor} />
           <span>{downloadLoading ? 'Preparing CSV...' : 'Download'}</span>
         </button>

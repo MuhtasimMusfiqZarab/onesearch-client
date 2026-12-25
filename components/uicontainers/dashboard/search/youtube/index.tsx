@@ -11,11 +11,13 @@ import { searchNavElements } from 'components/utils/resolver/navigation/tab';
 
 import { useApolloClient, useMutation, useQuery } from '@apollo/client';
 import UNLOCK_YOUTUBE_LEAD from '../../../../../pages/api/mutation/youtube/unlock-youtube-lead.gql';
+import UNLOCK_YOUTUBE_LEADS from '../../../../../pages/api/mutation/youtube/unlock-youtube-leads.gql';
 import GET_CHECKLIST from '../../../../../pages/api/query/checklist/get-checklist.gql';
 import ADD_TO_CHECKLIST from '../../../../../pages/api/mutation/checklist/add-to-checklist.gql';
 import REMOVE_FROM_CHECKLIST from '../../../../../pages/api/mutation/checklist/remove-from-checklist.gql';
 import CLEAR_CHECKLIST from '../../../../../pages/api/mutation/checklist/clear-checklist.gql';
 import GET_UNLOCKED_YOUTUBE_CHANNELS_CSV from '../../../../../pages/api/query/youtube/get-unlocked-youtube-channels-csv.gql';
+import GET_LOCKED_YOUTUBE_CHANNELS_COUNT from '../../../../../pages/api/query/youtube/get-locked-youtube-channels-count.gql';
 
 export default function Index() {
   const { currentUser, loading: loadingUser } = useCurrentUser();
@@ -45,6 +47,7 @@ export default function Index() {
 
   const apolloClient = useApolloClient();
   const [unlockYoutubeLead, { loading: unlockLoading }] = useMutation(UNLOCK_YOUTUBE_LEAD);
+  const [unlockYoutubeLeads, { loading: bulkUnlockLoading }] = useMutation(UNLOCK_YOUTUBE_LEADS);
   const [addToChecklist] = useMutation(ADD_TO_CHECKLIST);
   const [removeFromChecklist] = useMutation(REMOVE_FROM_CHECKLIST);
   const [clearChecklist] = useMutation(CLEAR_CHECKLIST);
@@ -56,6 +59,38 @@ export default function Index() {
     variables: { platform: 'Youtube' },
     skip: !currentUser?.id
   });
+  const {
+    data: lockedCountData,
+    loading: unlockStatusLoading,
+    error: unlockStatusError,
+    refetch: refetchUnlockStatus
+  } = useQuery(GET_LOCKED_YOUTUBE_CHANNELS_COUNT, {
+    variables: { input: { channelIds: selectedChannelIds } },
+    skip: !currentUser?.id || selectedChannelIds.length === 0,
+    fetchPolicy: 'network-only'
+  });
+  const lockedChannelCount = lockedCountData?.getLockedYoutubeChannelsCount;
+  const isUnlocking = unlockLoading || bulkUnlockLoading;
+  const downloadDisabled =
+    selectedChannelIds.length === 0 ||
+    unlockStatusLoading ||
+    Boolean(unlockStatusError) ||
+    lockedChannelCount !== 0;
+  const unlockDisabled =
+    !currentUser?.id ||
+    selectedChannelIds.length === 0 ||
+    unlockStatusLoading ||
+    Boolean(unlockStatusError) ||
+    typeof lockedChannelCount !== 'number' ||
+    lockedChannelCount === 0;
+  const downloadTooltip =
+    selectedChannelIds.length > 0 &&
+    !unlockStatusLoading &&
+    !unlockStatusError &&
+    typeof lockedChannelCount === 'number' &&
+    lockedChannelCount > 0
+      ? 'Unlock all selected YouTube channels to download the CSV'
+      : undefined;
   const unlockErrorMessage = unlockRequestErrorMessage;
 
   useEffect(() => {
@@ -155,25 +190,71 @@ export default function Index() {
     setUnlockModalIsOpen(true);
   };
 
+  const promptToUnlockSelected = () => {
+    if (unlockDisabled) return;
+
+    setUnlockRequestErrorMessage('');
+    setSelectedChannelId(null);
+    setUnlockModalIsOpen(true);
+  };
+
   const unlockLead = async () => {
-    if (!selectedChannelId || !currentUser?.id) return;
+    const isBulkUnlock = selectedChannelId === null;
+    if (
+      !currentUser?.id ||
+      (isBulkUnlock && (selectedChannelIds.length === 0 || unlockDisabled))
+    ) {
+      return;
+    }
 
     setUnlockRequestErrorMessage('');
     try {
-      await unlockYoutubeLead({
-        variables: {
-          input: { youtubeId: selectedChannelId }
-        },
-        update(cache) {
-          cache.evict({ id: 'ROOT_QUERY', fieldName: 'getAllChannels' });
-        }
-      });
+      if (selectedChannelId) {
+        await unlockYoutubeLead({
+          variables: {
+            input: { youtubeId: selectedChannelId }
+          },
+          update(cache) {
+            cache.evict({ id: 'ROOT_QUERY', fieldName: 'getAllChannels' });
+            cache.evict({ id: 'ROOT_QUERY', fieldName: 'currentUser' });
+          }
+        });
 
-      setUnlockedItems((items) =>
-        items.some((item) => item.id === selectedChannelId)
-          ? items
-          : [...items, { id: selectedChannelId }]
-      );
+        setUnlockedItems((items) =>
+          items.some((item) => item.id === selectedChannelId)
+            ? items
+            : [...items, { id: selectedChannelId }]
+        );
+      } else {
+        const { data } = await unlockYoutubeLeads({
+          variables: { input: { youtubeIds: selectedChannelIds } },
+          update(cache) {
+            cache.evict({ id: 'ROOT_QUERY', fieldName: 'getAllChannels' });
+            cache.evict({ id: 'ROOT_QUERY', fieldName: 'currentUser' });
+          }
+        });
+        const newlyUnlockedIds: string[] = (data?.unlockYoutubeLeads ?? []).map(
+          ({ youtubeId }) => youtubeId
+        );
+        setUnlockedItems((items) =>
+          Array.from(new Set([...items.map((item) => item.id), ...newlyUnlockedIds])).map(
+            (id) => ({ id })
+          )
+        );
+      }
+
+      if (selectedChannelId && selectedChannelIds.length > 0) {
+        try {
+          await refetchUnlockStatus();
+        } catch (statusError) {
+          setChecklistErrorMessage(
+            statusError instanceof Error ? statusError.message : String(statusError)
+          );
+        }
+      }
+      if (!selectedChannelId) {
+        await resetChecklist();
+      }
       setUnlockModalIsOpen(false);
       setSelectedChannelId(null);
     } catch (unlockRequestError) {
@@ -240,9 +321,11 @@ export default function Index() {
 
             <div className={styles.container}>
               <div className={styles.container__table}>
-                {(checklistErrorMessage || checklistQueryError) && (
+                {(checklistErrorMessage || checklistQueryError || unlockStatusError) && (
                   <p role="alert">
-                    {checklistErrorMessage || checklistQueryError?.message}
+                    {checklistErrorMessage ||
+                      checklistQueryError?.message ||
+                      unlockStatusError?.message}
                   </p>
                 )}
                 {channels?.length > 0 && !checklistLoading && (
@@ -259,8 +342,13 @@ export default function Index() {
                     onUnlock={currentUser?.id ? promptToUnlock : undefined}
                     selectedRowIds={selectedChannelIds}
                     onSelectionChange={updateChecklistSelection}
+                    onUnlockSelected={promptToUnlockSelected}
+                    unlockDisabled={unlockDisabled}
+                    unlockLoading={isUnlocking}
                     onDownloadSelected={downloadSelectedChannels}
                     downloadLoading={csvDownloadLoading}
+                    downloadDisabled={downloadDisabled}
+                    downloadTooltip={downloadTooltip}
                     onResetChecklist={currentUser?.id ? resetChecklist : undefined}
                     checklistLoading={checklistLoading}
                   />
@@ -271,8 +359,13 @@ export default function Index() {
                     headersEnums={YoutubeTableEnum}
                     downloadListLabel="Add to Downloadlist"
                     selectedRowIds={selectedChannelIds}
+                    onUnlockSelected={promptToUnlockSelected}
+                    unlockDisabled={unlockDisabled}
+                    unlockLoading={isUnlocking}
                     onDownloadSelected={downloadSelectedChannels}
                     downloadLoading={csvDownloadLoading}
+                    downloadDisabled={downloadDisabled}
+                    downloadTooltip={downloadTooltip}
                     onResetChecklist={currentUser?.id ? resetChecklist : undefined}
                     checklistLoading={checklistLoading}
                     loading
@@ -352,22 +445,40 @@ export default function Index() {
             </div>
           ) : (
             <>
-              <h3>Unlock this row?</h3>
-              <p>Would you like to unlock access to this YouTube channel?</p>
+              <h3>
+                {selectedChannelId
+                  ? 'Unlock this row?'
+                  : `Unlock ${lockedChannelCount ?? 0} selected channel${lockedChannelCount === 1 ? '' : 's'}?`}
+              </h3>
+              <p>
+                {selectedChannelId
+                  ? 'Would you like to unlock access to this YouTube channel?'
+                  : `Would you like to unlock access to ${lockedChannelCount ?? 0} YouTube channel${lockedChannelCount === 1 ? '' : 's'}?`}
+              </p>
+              {!selectedChannelId && (
+                <p>
+                  This will deduct {lockedChannelCount ?? 0} credit
+                  {lockedChannelCount === 1 ? '' : 's'}.
+                </p>
+              )}
               <div className={`${styles.unlockActions} text-center`}>
                 <button
                   type="button"
                   className="btn_fill_secondary"
                   onClick={() => setUnlockModalIsOpen(false)}
-                  disabled={unlockLoading}>
+                  disabled={isUnlocking}>
                   Cancel
                 </button>
                 <button
                   type="button"
                   className="btn_fill_secondary"
                   onClick={unlockLead}
-                  disabled={unlockLoading || !currentUser?.id}>
-                  {unlockLoading ? 'Unlocking...' : 'Unlock'}
+                  disabled={
+                    isUnlocking ||
+                    !currentUser?.id ||
+                    (!selectedChannelId && unlockDisabled)
+                  }>
+                  {isUnlocking ? 'Unlocking...' : 'Unlock'}
                 </button>
               </div>
             </>

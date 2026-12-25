@@ -31,6 +31,11 @@ interface Props {
   onSelectionChange?: (selectedRowIds: (string | number)[]) => void;
   onDownloadSelected?: () => void;
   downloadLoading?: boolean;
+  downloadDisabled?: boolean;
+  downloadTooltip?: string;
+  onUnlockSelected?: () => void;
+  unlockDisabled?: boolean;
+  unlockLoading?: boolean;
   onResetChecklist?: () => void;
   checklistLoading?: boolean;
 }
@@ -59,6 +64,11 @@ export const Table: FC<Props> = ({
   onSelectionChange,
   onDownloadSelected,
   downloadLoading = false,
+  downloadDisabled = false,
+  downloadTooltip,
+  onUnlockSelected,
+  unlockDisabled = false,
+  unlockLoading = false,
   onResetChecklist,
   checklistLoading = false
 }: Props): JSX.Element => {
@@ -272,6 +282,11 @@ export const Table: FC<Props> = ({
           onDownload={handleDownloadSelected}
           selectedCount={isCheck.length}
           downloadLoading={downloadLoading}
+          downloadDisabled={downloadDisabled}
+          downloadTooltip={downloadTooltip}
+          onUnlockSelected={onUnlockSelected}
+          unlockDisabled={unlockDisabled}
+          unlockLoading={unlockLoading}
           onResetChecklist={onResetChecklist}
           checklistLoading={checklistLoading}
         />
