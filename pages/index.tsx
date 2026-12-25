@@ -24,11 +24,7 @@ export default function Index() {
           authorization: 'Bearer ' + window.localStorage.getItem('jwtToken')
         },
         body: JSON.stringify({
-          payments: [
-            {
-              session_Id: sessionId.slice(0, -2)
-            }
-          ]
+          sessionId
         })
       })
         .then(async (res) => {
@@ -38,8 +34,8 @@ export default function Index() {
 
           return res.json().then((json) => Promise.reject(json));
         })
-        .then(({ url }) => {
-          window.location.href = '/';
+        .then(() => {
+          window.location.href = '/dashboard/credit/add';
         })
         .catch((e) => console.log(e));
     }
